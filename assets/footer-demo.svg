@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 96" role="img" aria-label="pi-stack live session status bar: 9 of 9 steps done, 53% context used, zero compactions, 42 tokens per second">
+  <style>
+    text { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; }
+    .bg { fill: #0c0c13; stroke: rgba(255,255,255,0.09); }
+    .muted { fill: #9b9baa; }
+    .faint { fill: #6c6c7c; }
+    .violet { fill: #a78bfa; }
+    .green { fill: #34d399; }
+    .steps { fill: #34d399; font-weight: 700; }
+    .bar-track { fill: rgba(255,255,255,0.06); }
+    .bar-fill { fill: url(#grad); animation: fill 10s ease-in-out infinite; }
+    @keyframes fill {
+      0%   { width: 30px; }
+      45%  { width: 190px; }
+      55%  { width: 40px; }
+      75%  { width: 148px; }
+      100% { width: 30px; }
+    }
+    .dot { animation: blink 2.2s ease-in-out infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .sweep { animation: sweep 7s linear infinite; }
+    @keyframes sweep { from { transform: translateX(-260px); } to { transform: translateX(1200px); } }
+    .tick1 { animation: t1 9s steps(1) infinite; }
+    .tick2 { animation: t2 9s steps(1) infinite; }
+    .tick3 { animation: t3 9s steps(1) infinite; }
+    @keyframes t1 { 0%, 32% { opacity: 1; } 33%, 100% { opacity: 0; } }
+    @keyframes t2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 1; } 66%, 100% { opacity: 0; } }
+    @keyframes t3 { 0%, 65% { opacity: 0; } 66%, 99% { opacity: 1; } 100% { opacity: 0; } }
+    /* context counter — discrete states synced to the .bar-fill keyframes (10s): 10.7% / 67.9% / 14.3% / 52.9% */
+    .ctx1 { animation: c1 10s steps(1) infinite; }
+    .ctx2 { animation: c2 10s steps(1) infinite; }
+    .ctx3 { animation: c3 10s steps(1) infinite; }
+    .ctx4 { animation: c4 10s steps(1) infinite; }
+    @keyframes c1 { 0% { opacity: 1; } 45% { opacity: 0; } }
+    @keyframes c2 { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 0; } }
+    @keyframes c3 { 0% { opacity: 0; } 55% { opacity: 1; } 75% { opacity: 0; } }
+    @keyframes c4 { 0% { opacity: 0; } 75% { opacity: 1; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .bar-fill, .dot, .sweep, .tick1, .tick2, .tick3, .ctx1, .ctx2, .ctx3, .ctx4 { animation: none; }
+      .tick1 { opacity: 1; } .tick2, .tick3 { opacity: 0; }
+      .ctx4 { opacity: 1; } .ctx1, .ctx2, .ctx3 { opacity: 0; }
+      .bar-fill { width: 148px; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="sweepgrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.035"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect class="bg" x="0.5" y="0.5" width="1119" height="95" rx="14"/>
+  <text class="steps" x="24" y="38">9/9</text>
+  <text class="muted" x="72" y="38">&#8593;5.5M &#8595;254k R9.3M CH79.9%</text>
+  <text class="faint" x="330" y="38">|</text>
+  <text class="muted" x="352" y="38">off:448t &#183; archive&#8776;277k &#183; cmp:0&#183;auto 0/3 &#183; recall:2</text>
+  <text class="faint" x="24" y="74">8.5s</text>
+  <text class="muted tick1" x="72" y="74">42.1 tok/s (avg 69.6)</text>
+  <text class="muted tick2" x="72" y="74">58.3 tok/s (avg 69.6)</text>
+  <text class="muted tick3" x="72" y="74">69.6 tok/s (avg 69.6)</text>
+  <text class="muted ctx1" x="310" y="74">14k/131k <tspan class="violet">10.7%</tspan></text>
+  <text class="muted ctx2" x="310" y="74">89k/131k <tspan class="violet">67.9%</tspan></text>
+  <text class="muted ctx3" x="310" y="74">19k/131k <tspan class="violet">14.3%</tspan></text>
+  <text class="muted ctx4" x="310" y="74">69k/131k <tspan class="violet">52.9%</tspan></text>
+  <rect class="bar-track" x="560" y="62" width="280" height="13" rx="6.5"/>
+  <rect class="bar-fill" x="560" y="62" height="13" rx="6.5" width="30"/>
+  <circle class="dot green" cx="880" cy="68.5" r="5.5"/>
+  <g class="sweep"><rect x="0" y="0" width="220" height="96" fill="url(#sweepgrad)"/></g>
+</svg>

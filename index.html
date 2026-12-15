@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pi-stack — Local models that finish the job</title>
+<meta name="description" content="A self-hosted AI coding stack that turns small-context local models into reliable coding agents. Virtual-memory context management: hours-long sessions, compaction-resistant state, cross-session memory.">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg-elev: #0f0f16;
+    --card: #12121b;
+    --card-hover: #15151f;
+    --border: rgba(255, 255, 255, 0.07);
+    --border-strong: rgba(255, 255, 255, 0.12);
+    --text: #ececf2;
+    --muted: #9b9baa;
+    --faint: #6c6c7c;
+    --accent: #8b5cf6;
+    --accent-soft: rgba(139, 92, 246, 0.14);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.12);
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --glow: rgba(139, 92, 246, 0.16);
+    --radius: 16px;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--accent); color: #fff; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── Nav ─────────────────────────────────────────── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: rgba(10, 10, 15, 0.72);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s ease;
+  }
+  nav.scrolled { border-bottom-color: var(--border); }
+  .nav-inner {
+    max-width: 1120px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; gap: 28px;
+  }
+  .nav-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
+    color: var(--text); text-decoration: none;
+  }
+  .nav-logo img { width: 26px; height: 26px; border-radius: 6px; }
+  .nav-links { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500;
+    transition: color 0.2s ease;
+  }
+  .nav-links a:hover { color: var(--text); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    cursor: pointer; border: 1px solid transparent;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #6d45e0);
+    color: #fff; box-shadow: 0 2px 16px var(--glow);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(139, 92, 246, 0.3); }
+  .btn-ghost {
+    border-color: var(--border-strong); color: var(--text); background: rgba(255,255,255,0.02);
+  }
+  .btn-ghost:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ── Hero ────────────────────────────────────────── */
+  .hero { position: relative; padding: 150px 0 90px; overflow: hidden; }
+  .hero-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(600px 400px at 18% 8%, rgba(139, 92, 246, 0.13), transparent 65%),
+      radial-gradient(700px 500px at 85% 30%, rgba(34, 211, 238, 0.07), transparent 65%);
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(-30px, 24px, 0) scale(1.06); }
+  }
+  .hero-grid {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 56px;
+    align-items: center; position: relative;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: rgba(255,255,255,0.03);
+    font-size: 12.5px; font-weight: 500; color: var(--muted);
+    margin-bottom: 26px;
+  }
+  .badge .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  h1 {
+    font-size: clamp(34px, 5vw, 54px); font-weight: 800;
+    letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 22px;
+  }
+  h1 .grad {
+    background: linear-gradient(120deg, var(--accent) 10%, var(--cyan) 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-sub { color: var(--muted); font-size: 17.5px; max-width: 540px; margin-bottom: 34px; }
+  .hero-sub strong { color: var(--text); font-weight: 600; }
+  .hero-ctas { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  /* context demo widget */
+  .ctx-demo {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 22px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+    animation: float 7s ease-in-out infinite;
+  }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .ctx-demo-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+    margin-bottom: 16px; letter-spacing: 0.04em;
+  }
+  .ctx-phase { color: var(--cyan); transition: color 0.4s ease; }
+  .ctx-phase.danger { color: var(--red); }
+  .ctx-phase.safe { color: var(--green); }
+  .ctx-bar {
+    position: relative; height: 34px; border-radius: 9px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .ctx-fill {
+    position: absolute; inset: 0 auto 0 0; width: 0%;
+    background: linear-gradient(90deg, rgba(139,92,246,0.5), rgba(139,92,246,0.75));
+    border-radius: 8px 0 0 8px;
+    animation: fillcycle 8s ease-in-out infinite;
+  }
+  @keyframes fillcycle {
+    0%   { width: 4%; }
+    42%  { width: 94%; }
+    50%  { width: 26%; }   /* compaction */
+    58%  { width: 26%; }
+    100% { width: 4%; }
+  }
+  .ctx-chip {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    color: var(--green); background: rgba(52, 211, 153, 0.1);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 3px 9px; border-radius: 6px;
+    animation: chipglow 8s ease-in-out infinite;
+  }
+  @keyframes chipglow {
+    0%, 42% { opacity: 0.35; box-shadow: none; }
+    48%, 62% { opacity: 1; box-shadow: 0 0 14px rgba(52, 211, 153, 0.45); }
+    70%, 100% { opacity: 0.35; box-shadow: none; }
+  }
+  .ctx-note {
+    margin-top: 14px; font-size: 12.5px; color: var(--faint);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ctx-note svg { flex-shrink: 0; }
+
+  /* ── Sections ────────────────────────────────────── */
+  section { padding: 88px 0; position: relative; }
+  .sec-label {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 14px;
+  }
+  h2 {
+    font-size: clamp(26px, 3.4vw, 36px); font-weight: 750;
+    letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 16px;
+  }
+  .sec-sub { color: var(--muted); max-width: 640px; margin-bottom: 48px; font-size: 16.5px; }
+
+  /* problem cards */
+  .prob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .prob-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px;
+    transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .prob-card:hover { transform: translateY(-4px); border-color: rgba(248, 113, 113, 0.3); box-shadow: 0 12px 36px rgba(0,0,0,0.35); }
+  .prob-card h3 { font-size: 18px; font-weight: 700; margin: 14px 0 10px; letter-spacing: -0.01em; }
+  .prob-card p { color: var(--muted); font-size: 15px; }
+  .prob-icon {
+    width: 42px; height: 42px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.22);
+  }
+  .spiral { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+  .spiral-row {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+  }
+  .spiral-bar { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+  .spiral-row:nth-child(1) .spiral-bar { width: 100%; opacity: 0.9; }
+  .spiral-row:nth-child(2) .spiral-bar { width: 62%; opacity: 0.55; }
+  .spiral-row:nth-child(3) .spiral-bar { width: 30%; opacity: 0.3; }
+  .spiral-row:nth-child(4) .spiral-bar { width: 12%; opacity: 0.14; background: var(--red); }
+
+  /* stack intro */
+  .stack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .stack-card {
+    position: relative;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+    overflow: hidden;
+  }
+  .stack-card:hover { transform: translateY(-5px); border-color: rgba(34, 211, 238, 0.32); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); }
+  .stack-card .card-icon { background: var(--cyan-soft); border-color: rgba(34, 211, 238, 0.25); color: var(--cyan); }
+  .stack-card h3 { font-size: 18px; font-weight: 700; margin: 14px 0 8px; letter-spacing: -0.01em; }
+  .stack-card h3 .opt { font-size: 11px; font-weight: 600; color: var(--faint); border: 1px solid var(--border-strong); border-radius: 999px; padding: 2px 10px; margin-left: 8px; vertical-align: 2px; }
+  .stack-card p { color: var(--muted); font-size: 15px; margin-bottom: 16px; }
+  .stack-card p strong { color: var(--text); font-weight: 600; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    color: var(--muted); background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px;
+  }
+  .support-strip {
+    display: flex; gap: 26px; flex-wrap: wrap; margin-top: 22px;
+    padding: 16px 22px; border-radius: 12px;
+    border: 1px dashed var(--border-strong); background: rgba(255,255,255,0.015);
+    font-size: 13.5px; color: var(--muted);
+  }
+  .support-strip span { display: inline-flex; align-items: center; gap: 8px; }
+  .support-strip .ok { color: var(--green); font-weight: 700; }
+  .support-strip .no { color: var(--red); font-weight: 700; }
+
+  /* how it works — terminal */
+  .term {
+    background: #0c0c13; border: 1px solid var(--border-strong);
+    border-radius: var(--radius); overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+  .term-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+  .term-dot { width: 11px; height: 11px; border-radius: 50%; }
+  .term-title { margin-left: 10px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  .term-body { padding: 22px 26px; font-family: var(--mono); font-size: 13.5px; line-height: 2.05; overflow-x: auto; }
+  .term-body .layer { color: var(--cyan); font-weight: 600; }
+  .term-body .eq { color: var(--faint); }
+  .term-body .role { color: var(--accent); font-weight: 600; }
+  .term-body .desc { color: var(--muted); }
+  .term-body .comment { color: var(--faint); }
+  .how-grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 48px; align-items: center; }
+  .how-points { display: flex; flex-direction: column; gap: 18px; margin-top: 8px; }
+  .how-point { display: flex; gap: 14px; align-items: flex-start; }
+  .how-point .tick {
+    flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; margin-top: 2px;
+    background: var(--accent-soft); border: 1px solid rgba(139,92,246,0.4);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent); font-size: 12px; font-weight: 700;
+  }
+  .how-point p { color: var(--muted); font-size: 15px; }
+  .how-point strong { color: var(--text); font-weight: 600; }
+
+  /* feature cards */
+  .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card {
+    position: relative;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 26px;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease,
+                box-shadow 0.35s ease, background 0.35s ease;
+    overflow: hidden;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: var(--radius);
+    background: radial-gradient(420px 220px at var(--mx, 50%) var(--my, 0%), var(--accent-soft), transparent 70%);
+    opacity: 0; transition: opacity 0.4s ease; pointer-events: none;
+  }
+  .card:hover { transform: translateY(-6px); border-color: rgba(139, 92, 246, 0.38); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--accent-soft); background: var(--card-hover); }
+  .card:hover::before { opacity: 1; }
+  .card-icon {
+    width: 44px; height: 44px; border-radius: 12px; margin-bottom: 18px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-soft); border: 1px solid rgba(139, 92, 246, 0.25);
+    color: var(--accent);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease, border-color 0.3s ease;
+  }
+  .card:hover .card-icon { transform: scale(1.08) rotate(-4deg); color: var(--cyan); border-color: rgba(34, 211, 238, 0.35); }
+  .card h3 { font-size: 16.5px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.01em; }
+  .card p { color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+
+  /* stats strip */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--border); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; margin-top: 64px;
+  }
+  .stat { background: var(--bg-elev); padding: 26px 22px; text-align: center; }
+  .stat .num {
+    font-size: 30px; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(120deg, var(--accent), var(--cyan));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .stat .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* install */
+  .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .install-steps { display: flex; flex-direction: column; gap: 20px; }
+  .step { display: flex; gap: 16px; }
+  .step-num {
+    flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px;
+    background: var(--accent-soft); border: 1px solid rgba(139,92,246,0.3);
+    color: var(--accent); font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+  }
+  .step h4 { font-size: 15.5px; font-weight: 650; margin-bottom: 3px; }
+  .step p { color: var(--muted); font-size: 14px; }
+  .step code {
+    font-family: var(--mono); font-size: 12.5px; color: var(--cyan);
+    background: rgba(34, 211, 238, 0.07); padding: 1.5px 7px; border-radius: 5px;
+    border: 1px solid rgba(34, 211, 238, 0.15);
+  }
+  .term-body .p { color: var(--green); }
+  .term-body .c { color: var(--faint); }
+  .term-body .cmd { color: var(--text); }
+
+  /* footer */
+  footer {
+    position: relative;
+    border-top: 1px solid var(--border); padding: 44px 0 52px;
+    background: var(--bg-elev); overflow: hidden;
+  }
+  /* flowing gradient line along the top border */
+  footer::before {
+    content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--cyan), transparent);
+    background-size: 200% 100%;
+    animation: footline 6s linear infinite;
+  }
+  @keyframes footline { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  /* slow drifting glow */
+  footer::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(520px 220px at 70% 130%, rgba(139, 92, 246, 0.09), transparent 70%);
+    animation: footglow 10s ease-in-out infinite alternate;
+  }
+  @keyframes footglow { from { opacity: 0.5; transform: translateX(-30px); } to { opacity: 1; transform: translateX(30px); } }
+  .foot-inner { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .foot-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .foot-brand img { width: 22px; height: 22px; border-radius: 5px; transition: transform 0.3s ease, filter 0.3s ease; }
+  .foot-brand:hover img { transform: rotate(-6deg) scale(1.12); filter: drop-shadow(0 0 8px var(--glow)); }
+  .foot-links { display: flex; gap: 22px; }
+  .foot-links a { position: relative; color: var(--muted); text-decoration: none; font-size: 14px; transition: color 0.2s; }
+  .foot-links a:hover { color: var(--text); }
+  .foot-links a::after {
+    content: ""; position: absolute; left: 0; bottom: -3px; height: 1px; width: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--cyan));
+    transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease;
+  }
+  .foot-links a:hover::after { transform: scaleX(1); }
+  .foot-note { position: relative; z-index: 1; color: var(--faint); font-size: 13px; margin-top: 22px; }
+
+  /* vs demo — without stack vs with pi-stack */
+  .vs-demo { max-width: 880px; margin: 40px auto 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px 26px; position: relative; overflow: hidden; }
+  .vs-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .vs-title { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .vs-title strong { color: var(--text); }
+  .vs-toggle { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; }
+  .vs-btn { padding: 7px 16px; font-size: 13px; font-weight: 600; font-family: var(--font); color: var(--muted); background: transparent; border: none; cursor: pointer; transition: background 0.25s, color 0.25s; }
+  .vs-btn.active { background: var(--accent-soft); color: var(--text); }
+  .vs-btn[data-track="on"].active { background: rgba(52, 211, 153, 0.12); color: var(--green); }
+  .vs-panel { display: none; min-height: 340px; }
+  .vs-panel.active { display: block; }
+  .vs-ctxrow { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .vs-lbl { font-family: var(--mono); font-size: 11px; color: var(--faint); letter-spacing: 0.06em; }
+  .vs-bar { position: relative; flex: 1; height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); overflow: hidden; }
+  .vs-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(90deg, rgba(139, 92, 246, 0.55), rgba(139, 92, 246, 0.8)); border-radius: 7px 0 0 7px; }
+  .vs-fill.hot { background: linear-gradient(90deg, rgba(248, 113, 113, 0.5), rgba(248, 113, 113, 0.75)); }
+  .vs-pct { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .vs-cmp { font-family: var(--mono); font-size: 10.5px; color: var(--amber); min-width: 46px; }
+  .vs-steps { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-bottom: 14px; }
+  .vs-steps li { font-family: var(--mono); font-size: 12.5px; color: var(--faint); display: flex; gap: 8px; align-items: center; transition: color 0.3s; }
+  .vs-steps li .st { width: 16px; text-align: center; }
+  .vs-steps li.done { color: var(--green); }
+  .vs-steps li.active { color: var(--cyan); }
+  .vs-steps li.active .st { animation: pulse 1.2s ease-in-out infinite; }
+  .vs-steps li.lost { color: var(--amber); }
+  .vs-log { font-family: var(--mono); font-size: 12px; line-height: 1.9; min-height: 70px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .vs-log div { color: var(--muted); }
+  .vs-log div:first-child { color: var(--text); }
+  .vs-log .warn { color: var(--amber); }
+  .vs-log .bad { color: var(--red); }
+  .vs-log .good { color: var(--green); }
+  .vs-verdict { margin-top: 12px; font-family: var(--mono); font-size: 13px; font-weight: 600; padding: 9px 14px; border-radius: 9px; opacity: 0; transition: opacity 0.4s; }
+  .vs-verdict.show { opacity: 1; }
+  .vs-verdict.bad { color: var(--red); background: rgba(248, 113, 113, 0.08); border: 1px solid rgba(248, 113, 113, 0.3); }
+  .vs-verdict.good { color: var(--green); background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.3); }
+  .vs-flash { position: absolute; left: 26px; right: 26px; top: 96px; font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--green); background: rgba(10, 20, 14, 0.94); border: 1px solid rgba(52, 211, 153, 0.5); border-radius: 10px; padding: 10px 16px; opacity: 0; transform: translateY(-6px); transition: opacity 0.3s, transform 0.3s; box-shadow: 0 8px 30px rgba(52, 211, 153, 0.15); pointer-events: none; }
+  .vs-flash.show { opacity: 1; transform: none; }
+  @media (max-width: 640px) { .vs-steps { grid-template-columns: 1fr; } }
+
+  /* reveal animation */
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* responsive */
+  @media (max-width: 960px) {
+    .hero-grid, .how-grid, .install-grid { grid-template-columns: 1fr; }
+    .feat-grid { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .ctx-demo { animation: none; }
+  }
+  @media (max-width: 640px) {
+    .feat-grid, .prob-grid { grid-template-columns: 1fr; }
+    .nav-links a:not(.btn) { display: none; }
+    section { padding: 64px 0; }
+    .hero { padding: 120px 0 64px; }
+  }
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="nav-inner">
+    <a class="nav-logo" href="#top"><img src="assets/icon.png" alt="">pi-stack</a>
+    <div class="nav-links">
+      <a href="#stack">Stack</a>
+      <a href="#problem">Problem</a>
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a class="btn btn-ghost" href="https://github.com/touay001/pi-stack" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-bg"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <div class="badge"><span class="dot"></span> Apache-2.0 · self-hosted · local-first</div>
+      <h1>Local models lose the thread.<br><span class="grad">pi-stack doesn't.</span></h1>
+      <p class="hero-sub">
+        A self-hosted AI coding stack that turns small-context local models into
+        reliable coding agents — with a virtual-memory layer that treats the context
+        window as a cache. <strong>Hours-long sessions. Compaction-resistant state.
+        Memory that crosses sessions.</strong>
+      </p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#install">Get started</a>
+        <a class="btn btn-ghost" href="https://github.com/touay001/pi-stack" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+    <div class="ctx-demo" aria-hidden="true">
+      <div class="ctx-demo-head">
+        <span>context window · ~24k</span>
+        <span class="ctx-phase" id="ctxPhase">filling…</span>
+      </div>
+      <div class="ctx-bar">
+        <div class="ctx-fill"></div>
+        <div class="ctx-chip">[TASK STATE]</div>
+      </div>
+      <div class="ctx-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        Task state survives every compaction — it never lived in the transcript.
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="stack">
+  <div class="wrap">
+    <div class="sec-label reveal">The stack</div>
+    <h2 class="reveal">Two layers. One reliable agent.</h2>
+    <p class="sec-sub reveal">A self-hosted alternative to cloud coding agents — the agent layer runs anywhere, the local backend is optional.</p>
+    <div class="stack-grid">
+      <div class="stack-card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></div>
+        <h3>Agent layer</h3>
+        <p>The <strong>pi</strong> coding agent plus this repo's extension package — pure TypeScript, no GPU required. It adds the virtual-memory layer: task state, persistent kernel, recall, skills, and compaction that survives.</p>
+        <div class="tags"><span class="tag">TypeScript</span><span class="tag">pi extensions</span><span class="tag">no GPU</span></div>
+      </div>
+      <div class="stack-card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg></div>
+        <h3>Local backend<span class="opt">optional</span></h3>
+        <p><strong>llama.cpp + llama-swap</strong> serving large-context models with KV-cache slot management, behind the standard OpenAI-compatible API. Skip it and point the stack at any cloud endpoint instead.</p>
+        <div class="tags"><span class="tag">llama.cpp</span><span class="tag">llama-swap</span><span class="tag">OpenAI-compatible</span></div>
+      </div>
+    </div>
+    <div class="support-strip reveal">
+      <span><span class="ok">✓</span> Linux + systemd-user + NVIDIA validated</span>
+      <span><span class="ok">✓</span> Any OpenAI-compatible endpoint — backend optional, degrades gracefully</span>
+      <span><span class="no">✗</span> macOS / Windows unsupported</span>
+    </div>
+  </div>
+</section>
+
+<section id="problem">
+  <div class="wrap">
+    <div class="sec-label reveal">The problem</div>
+    <h2 class="reveal">Compaction doesn't just cost context.<br>It kills it.</h2>
+    <p class="sec-sub reveal">
+      Running large models locally means fighting your hardware — and then fighting
+      the industry's answer to the resulting small context windows.
+    </p>
+    <div class="prob-grid">
+      <div class="prob-card reveal">
+        <div class="prob-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+        </div>
+        <h3>The hardware ceiling</h3>
+        <p>
+          VRAM and RAM cap the context window long before the model itself is the
+          limit — the KV cache alone can eat tens of gigabytes. So local models ship
+          with small contexts, and long sessions fill them fast.
+        </p>
+      </div>
+      <div class="prob-card reveal">
+        <div class="prob-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </div>
+        <h3>The compaction death spiral</h3>
+        <p>
+          Summarize, discard, continue. After two or three compactions the model has
+          summarized its summaries — contradictions, re-reads, re-runs, derailment.
+        </p>
+        <div class="spiral">
+          <div class="spiral-row"><span>compaction 1</span><div class="spiral-bar"></div></div>
+          <div class="spiral-row"><span>compaction 2</span><div class="spiral-bar"></div></div>
+          <div class="spiral-row"><span>compaction 3</span><div class="spiral-bar"></div></div>
+          <div class="spiral-row"><span>fidelity</span><div class="spiral-bar"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="proof">
+  <div class="wrap">
+    <div class="sec-label reveal">Real runs · no edits</div>
+    <h2 class="reveal">Same task. Same model. Same 16k window.</h2>
+    <p class="sec-sub reveal">
+      A throwaway Python CLI, one feature request (<em>"add retry with exponential
+      backoff, plus tests"</em>), recorded live with asciinema against a local model.
+      Watch the footer status bar: in the pi-stack run the context gets compacted
+      mid-task — and the agent recovers from its archive instead of re-reading the world.
+    </p>
+    <div class="prob-grid">
+      <div class="prob-card reveal">
+        <div class="term-bar" style="margin-bottom:10px">
+          <span class="term-dot" style="background:#f87171"></span>
+          <span class="term-dot" style="background:#fbbf24"></span>
+          <span class="term-dot" style="background:#34d399"></span>
+          <span class="term-title">vanilla pi · --no-extensions</span>
+        </div>
+        <video src="assets/demo-without-stack.mp4" controls muted loop playsinline preload="metadata" style="width:100%;border-radius:8px;border:1px solid var(--border)"></video>
+        <p style="margin-top:10px;font-size:0.9rem">
+          Completes the task — but burns <strong>50k read tokens</strong> (footer: <code>R50k</code>)
+          re-reading files it already saw, with nothing outside the transcript to fall back on.
+        </p>
+      </div>
+      <div class="prob-card reveal">
+        <div class="term-bar" style="margin-bottom:10px">
+          <span class="term-dot" style="background:#f87171"></span>
+          <span class="term-dot" style="background:#fbbf24"></span>
+          <span class="term-dot" style="background:#34d399"></span>
+          <span class="term-title">pi-stack · task-state + recall</span>
+        </div>
+        <video src="assets/demo-with-pi-stack.mp4" controls muted loop playsinline preload="metadata" style="width:100%;border-radius:8px;border:1px solid var(--border)"></video>
+        <p style="margin-top:10px;font-size:0.9rem">
+          Compaction hits at <strong>0:43</strong> — the agent notices, recalls, and keeps working.
+          Footer: <code>archive≈7k · recall:1</code>. Zero failed tests across 18 pytest runs.
+        </p>
+      </div>
+    </div>
+    <p class="sec-sub reveal" style="margin-top:18px">
+      Short version for social: <a href="assets/demo-compaction-recovery.gif">46-second GIF of the compaction&nbsp;→&nbsp;recovery moment</a>.
+    </p>
+  </div>
+</section>
+
+<section id="how" style="background: var(--bg-elev); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+  <div class="wrap">
+    <div class="sec-label reveal">How it works</div>
+    <h2 class="reveal">The context window is an L1 cache.</h2>
+    <p class="sec-sub reveal">
+      pi-stack stops treating the transcript as memory. Decision-relevant state lives
+      outside it — paged in on demand, like an operating system's virtual memory.
+    </p>
+    <div class="how-grid">
+      <div class="term reveal">
+        <div class="term-bar">
+          <span class="term-dot" style="background:#f87171"></span>
+          <span class="term-dot" style="background:#fbbf24"></span>
+          <span class="term-dot" style="background:#34d399"></span>
+          <span class="term-title">memory hierarchy</span>
+        </div>
+        <div class="term-body">
+<span class="layer">LLM context (~24k)</span> <span class="eq">=</span> <span class="role">L1 cache</span> <span class="comment">· [TASK STATE] fresh every call</span><br>
+<span class="layer">progress steps</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="eq">=</span> <span class="role">registers</span>&nbsp; <span class="comment">· plan on disk, re-injected</span><br>
+<span class="layer">IPython kernel</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="eq">=</span> <span class="role">RAM</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="comment">· survives compaction/reload</span><br>
+<span class="layer">offload ledger</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="eq">=</span> <span class="role">SSD paging</span> <span class="comment">· recall() by keyword</span><br>
+<span class="layer">session JSONL</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="eq">=</span> <span class="role">cold store</span> <span class="comment">· lossless, never hot</span>
+        </div>
+      </div>
+      <div class="how-points">
+        <div class="how-point reveal">
+          <span class="tick">✓</span>
+          <p><strong>State outside the transcript.</strong> The live plan — steps, status, what's active — is re-injected before <em>every</em> model call. Compaction can't destroy what lives outside the thing being compacted.</p>
+        </div>
+        <div class="how-point reveal">
+          <span class="tick">✓</span>
+          <p><strong>Nothing is truly discarded.</strong> Every tool result is archived to disk; a <strong>recall</strong> tool faults detail back into context on demand. Compaction becomes a move, not a loss.</p>
+        </div>
+        <div class="how-point reveal">
+          <span class="tick">✓</span>
+          <p><strong>Heavy data never enters context.</strong> Datasets live in a persistent kernel; the model sees summaries, not megabytes.</p>
+        </div>
+        <div class="how-point reveal">
+          <span class="tick">✓</span>
+          <p><strong>Hours-long sessions.</strong> Context was never the bottleneck — sessions end when <em>you</em> end them.</p>
+        </div>
+      </div>
+    </div>
+    <div class="vs-demo reveal" id="vsDemo">
+      <div class="vs-head">
+        <span class="vs-title">Same task · same model · <strong>two stacks</strong></span>
+        <div class="vs-toggle" role="group" aria-label="Choose stack">
+          <button class="vs-btn active" data-track="off" aria-pressed="true">without stack</button>
+          <button class="vs-btn" data-track="on" aria-pressed="false">with pi-stack</button>
+        </div>
+      </div>
+      <div class="vs-panel active" data-track="off">
+        <div class="vs-ctxrow"><span class="vs-lbl">CONTEXT</span><div class="vs-bar"><div class="vs-fill"></div><span class="vs-pct">4%</span></div><span class="vs-cmp"></span></div>
+        <ol class="vs-steps">
+          <li><span class="st">·</span>read main.py</li>
+          <li><span class="st">·</span>add --retries flag</li>
+          <li><span class="st">·</span>add backoff loop</li>
+          <li><span class="st">·</span>add tests</li>
+          <li><span class="st">·</span>run pytest</li>
+          <li><span class="st">·</span>update README</li>
+        </ol>
+        <div class="vs-log"></div>
+        <div class="vs-verdict"></div>
+      </div>
+      <div class="vs-panel" data-track="on">
+        <div class="vs-ctxrow"><span class="vs-lbl">CONTEXT</span><div class="vs-bar"><div class="vs-fill"></div><span class="vs-pct">4%</span></div><span class="vs-cmp"></span></div>
+        <ol class="vs-steps">
+          <li><span class="st">·</span>read main.py</li>
+          <li><span class="st">·</span>add --retries flag</li>
+          <li><span class="st">·</span>add backoff loop</li>
+          <li><span class="st">·</span>add tests</li>
+          <li><span class="st">·</span>run pytest</li>
+          <li><span class="st">·</span>update README</li>
+        </ol>
+        <div class="vs-log"></div>
+        <div class="vs-verdict"></div>
+        <div class="vs-flash"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-label reveal">Features</div>
+    <h2 class="reveal">Everything the model needs.<br>Nothing it has to remember.</h2>
+    <p class="sec-sub reveal">Nine mechanisms, one goal: a small-context model that behaves like a large-context agent for the work that matters.</p>
+    <div class="feat-grid">
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>
+        <h3>Live task-state injection</h3>
+        <p>A compact [TASK STATE] view — steps, status, what's active now — is injected before every LLM call. The model always knows where the work stands, even after compaction and reloads.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Compaction, rebuilt</h3>
+        <p>Summaries are grounded in the live plan, not guessed from a degrading transcript. Anti-ghost hardening kills the post-compaction reset loops that plague small models.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6M11 8v6"/></svg></div>
+        <h3>Recall — memory on demand</h3>
+        <p>A three-tier hierarchy: hot context → on-disk archive → session JSONL. Compacted detail is searched and faulted back in, never guessed.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m7 9 2 2 3-4"/></svg></div>
+        <h3>Persistent kernel &amp; context store</h3>
+        <p>A stateful IPython kernel lives across turns: datasets stay resident in RAM while only summaries enter context. Your context window stops being your database.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h3>Cross-session memory</h3>
+        <p>A session summariser archives detail at close; future sessions search it and resume with full fidelity — the decision, the failed approach, the working command.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
+        <h3>Learning loop</h3>
+        <p>Lessons from failures are stored and automatically re-injected when the situation matches. The stack gets better at <em>your</em> codebase the longer you use it.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 4-8 4-8-4 8-4z"/><path d="m4 10 8 4 8-4"/><path d="m4 14 8 4 8-4"/><path d="M4 18v2h16v-2" opacity="0"/><path d="m4 18 8 4 8-4"/></svg></div>
+        <h3>Layered compression &amp; loop mitigation</h3>
+        <p>Tool-output truncation, memory pruning, and precise token accounting keep context lean — and the pattern-completion fuel for small-model loops is designed out, not patched.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6"/><rect x="5" y="8" width="14" height="6" rx="2"/><path d="M12 14v4a4 4 0 0 0 4 4h2"/></svg></div>
+        <h3>Any OpenAI-compatible endpoint</h3>
+        <p>llama-swap for dynamic local model routing — or your cloud provider. Local-first is a choice, not a requirement. Optional features degrade gracefully.</p>
+      </article>
+      <article class="card reveal">
+        <div class="card-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 8-9-5-9 5v8l9 5 9-5V8z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
+        <h3>Two commands, local-first</h3>
+        <p><code style="font-family:var(--mono);font-size:13px;color:var(--cyan)">pi install .</code> + <code style="font-family:var(--mono);font-size:13px;color:var(--cyan)">npm ci</code> and you're running. Apache-2.0, zero telemetry, 514 passing tests. Documented teardown as clean as the setup.</p>
+      </article>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><div class="num">hours</div><div class="lbl">long sessions, no context exhaustion</div></div>
+      <div class="stat"><div class="num">~30 tok</div><div class="lbl">task-state injection per call</div></div>
+      <div class="stat"><div class="num">3-tier</div><div class="lbl">memory hierarchy with recall</div></div>
+      <div class="stat"><div class="num">514</div><div class="lbl">passing tests, Apache-2.0</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="install" style="background: var(--bg-elev); border-top: 1px solid var(--border);">
+  <div class="wrap">
+    <div class="sec-label reveal">Install</div>
+    <h2 class="reveal">Running in under five minutes.</h2>
+    <p class="sec-sub reveal">Linux validated with the local backend; any OpenAI-compatible endpoint works without it.</p>
+    <div class="install-grid">
+      <div class="term reveal">
+        <div class="term-bar">
+          <span class="term-dot" style="background:#f87171"></span>
+          <span class="term-dot" style="background:#fbbf24"></span>
+          <span class="term-dot" style="background:#34d399"></span>
+          <span class="term-title">quick start</span>
+        </div>
+        <div class="term-body">
+<span class="p">$</span> <span class="cmd">git clone https://github.com/touay001/pi-stack ~/.local/share/pi-stack</span><br>
+<span class="p">$</span> <span class="cmd">cd ~/.local/share/pi-stack &amp;&amp; pi install . &amp;&amp; npm ci</span><br>
+<span class="c"># wire config (one command, see INSTALL.md)</span><br>
+<span class="p">$</span> <span class="cmd">pi list</span> <span class="comment">→ one source, no duplicates</span><br>
+<span class="p">$</span> <span class="cmd">pi -p "reply ok"</span> <span class="comment">→ status line under the editor</span>
+        </div>
+      </div>
+      <div class="install-steps">
+        <div class="step reveal">
+          <span class="step-num">1</span>
+          <div><h4>Install the pi CLI</h4><p><code>npm install -g @earendil-works/pi-coding-agent</code> — the agent runtime pi-stack extends. <code>EACCES</code>? INSTALL.md §2 covers sudo vs home-prefix.</p></div>
+        </div>
+        <div class="step reveal">
+          <span class="step-num">2</span>
+          <div><h4>Get the stack</h4><p>Clone the repo (or download the ZIP), then <code>pi install .</code> and <code>npm ci</code> from the folder — without the latter every extension fails to load.</p></div>
+        </div>
+        <div class="step reveal">
+          <span class="step-num">3</span>
+          <div><h4>Wire the config</h4><p>Copy <code>SYSTEM.md</code>, merge the compaction key with the documented one-liner — never by hand.</p></div>
+        </div>
+        <div class="step reveal">
+          <span class="step-num">4</span>
+          <div><h4>Verify</h4><p><code>pi list</code> shows one source; a progress-tool round-trip confirms the extension loads.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-inner reveal">
+      <div class="foot-brand"><img src="assets/icon.png" alt="">pi-stack</div>
+      <div class="foot-links">
+        <a href="https://github.com/touay001/pi-stack" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/touay001/pi-stack/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/touay001/pi-stack/blob/main/INSTALL.md" target="_blank" rel="noopener">Install guide</a>
+        <a href="https://github.com/touay001/pi-stack/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+    <p class="foot-note reveal">Apache-2.0 · Built for developers who run their own models. Linux + systemd-user + NVIDIA validated; any OpenAI-compatible endpoint works.</p>
+  </div>
+</footer>
+
+<script>
+  // scroll-reveal with stagger
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    const group = el.closest('section, header, footer');
+    const idx = group ? [...group.querySelectorAll('.reveal')].indexOf(el) : i;
+    el.style.transitionDelay = `${Math.min(idx % 6, 5) * 70}ms`;
+    io.observe(el);
+  });
+
+  // nav border on scroll
+  const nav = document.getElementById('nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 12), { passive: true });
+
+  // hero context-demo phase labels (synced to the 8s fill cycle)
+  const phase = document.getElementById('ctxPhase');
+  const phases = [
+    [0,    'filling…',        ''],
+    [3400, 'context full',    'danger'],
+    [4200, 'compaction',      'danger'],
+    [5200, 'state intact ✓',  'safe'],
+    [6800, 'working…',        ''],
+  ];
+  let t0 = performance.now();
+  (function tick(now) {
+    const t = ((now - t0) % 8000 + 8000) % 8000;
+    let cur = phases[0];
+    for (const p of phases) if (t >= p[0]) cur = p;
+    if (phase.textContent !== cur[1]) { phase.textContent = cur[1]; phase.className = 'ctx-phase ' + cur[2]; }
+    requestAnimationFrame(tick);
+  })(t0);
+
+  // cursor-follow glow on feature cards
+  document.querySelectorAll('.card').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      card.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  });
+
+  // ── vs demo: same task, two stacks — rAF timeline engine ──
+  (function () {
+    const demo = document.getElementById('vsDemo');
+    if (!demo) return;
+    const TRACKS = {
+      off: {
+        dur: 17,
+        fill: [[0, 4], [5, 85], [5.3, 30], [9, 88], [11, 92], [11.3, 32], [14, 70], [17, 70]],
+        cmp: [5.0, 11.0],
+        logs: [
+          [0.2, 'task: add retry+backoff to weather-cli — 6 steps', ''],
+          [5.0, 'context full — compacting transcript…', 'warn'],
+          [5.4, 'summary lost the retry design', 'bad'],
+          [6.2, 're-reading main.py (again)', 'bad'],
+          [7.6, 're-applying --retries flag', 'bad'],
+          [9.6, 'backoff loop re-added', ''],
+          [11.0, 'compacting again…', 'warn'],
+          [11.4, 'were tests added? state unclear', 'bad'],
+          [12.2, 're-running pytest to be sure', 'bad'],
+          [14.0, '✗ re-runs · contradictions · README never updated', 'bad'],
+        ],
+        steps: [
+          [1.2, 0, 'done'], [2.6, 1, 'done'], [4.0, 2, 'done'],
+          [5.4, 0, 'lost'], [5.4, 1, 'lost'],
+          [6.2, 0, 'active'], [7.2, 0, 'done'],
+          [7.6, 1, 'active'], [8.8, 1, 'done'],
+          [9.2, 2, 'active'], [9.6, 2, 'done'],
+          [10.2, 3, 'done'],
+          [11.4, 2, 'lost'], [11.4, 3, 'lost'],
+          [12.0, 3, 'active'], [13.2, 3, 'done'],
+        ],
+        verdict: [14.0, 'bad', '✗ 4/6 unique — re-runs · contradictions · README skipped'],
+      },
+      on: {
+        dur: 12.5,
+        fill: [[0, 4], [5, 85], [5.3, 30], [8.8, 72], [9.3, 28], [11, 45], [12.5, 45]],
+        cmp: [5.0, 9.0],
+        logs: [
+          [0.2, 'task: add retry+backoff to weather-cli — 6 steps', ''],
+          [5.0, 'context full — compacting…', 'warn'],
+          [5.3, '[TASK STATE] re-injected · resume at step 4', 'good'],
+          [6.2, 'step 4 done — tests added', 'good'],
+          [8.0, 'step 6 done — README updated', 'good'],
+          [9.0, 'compacting again — state intact', 'warn'],
+          [9.3, 'recall:2 — archived detail restored', 'good'],
+          [10.8, '✓ 6/6 · 0 re-runs · 0 contradictions', 'good'],
+        ],
+        steps: [
+          [1.2, 0, 'done'], [2.6, 1, 'done'], [4.0, 2, 'done'], [6.2, 3, 'done'], [8.0, 4, 'done'], [9.6, 5, 'done'],
+        ],
+        flash: [
+          [5.0, '[TASK STATE] re-injected · 6 steps · 3 done · resume at #4'],
+          [9.0, '[TASK STATE] re-injected · recall:2 · archive paged back'],
+        ],
+        verdict: [10.8, 'good', '✓ 6/6 done · 0 re-runs · 0 contradictions · cmp survived'],
+      },
+    };
+    const panels = {};
+    demo.querySelectorAll('.vs-panel').forEach((p) => {
+      panels[p.dataset.track] = {
+        el: p, fill: p.querySelector('.vs-fill'), pct: p.querySelector('.vs-pct'), cmp: p.querySelector('.vs-cmp'),
+        steps: [...p.querySelectorAll('.vs-steps li')], log: p.querySelector('.vs-log'),
+        verdict: p.querySelector('.vs-verdict'), flash: p.querySelector('.vs-flash'),
+      };
+    });
+    let active = 'off', t0 = performance.now(), raf = null;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function fillPct(tr, t) {
+      const kf = tr.fill;
+      for (let i = 1; i < kf.length; i++) {
+        if (t <= kf[i][0]) {
+          const [t1, v1] = kf[i - 1], [t2, v2] = kf[i];
+          return v1 + (v2 - v1) * ((t - t1) / (t2 - t1 || 1));
+        }
+      }
+      return kf[kf.length - 1][1];
+    }
+
+    function render(track, t) {
+      const tr = TRACKS[track], P = panels[track];
+      const pct = Math.round(fillPct(tr, t));
+      P.fill.style.width = pct + '%';
+      P.pct.textContent = pct + '%';
+      P.fill.classList.toggle('hot', pct > 80);
+      const nCmp = tr.cmp.filter((c) => t >= c).length;
+      P.cmp.textContent = nCmp ? 'cmp:' + nCmp : '';
+      const st = [0, 1, 2, 3, 4, 5].map(() => 'pending');
+      for (const [ts, i, s] of tr.steps) if (t >= ts) st[i] = s;
+      st.forEach((s, i) => {
+        const li = P.steps[i];
+        li.className = s === 'pending' ? '' : s;
+        li.querySelector('.st').textContent = s === 'done' ? '✓' : s === 'active' ? '▶' : s === 'lost' ? '?' : '·';
+      });
+      const shown = tr.logs.filter((l) => t >= l[0]).slice(-3);
+      P.log.innerHTML = shown.map((l) => `<div class="${l[2]}">${l[1]}</div>`).join('');
+      const v = tr.verdict, showV = t >= v[0];
+      P.verdict.className = 'vs-verdict' + (showV ? ' show ' + v[1] : '');
+      P.verdict.textContent = showV ? v[2] : '';
+      if (P.flash) {
+        const f = (tr.flash || []).find((f) => t >= f[0] && t < f[0] + 1.8);
+        P.flash.classList.toggle('show', !!f);
+        if (f) P.flash.textContent = f[1];
+      }
+    }
+
+    function frame(now) {
+      const tr = TRACKS[active];
+      render(active, ((now - t0) / 1000) % tr.dur);
+      raf = requestAnimationFrame(frame);
+    }
+    function start() { if (!raf && !reduced) { t0 = performance.now(); raf = requestAnimationFrame(frame); } }
+    function stop() { if (raf) { cancelAnimationFrame(raf); raf = null; } }
+
+    demo.querySelectorAll('.vs-btn').forEach((b) => b.addEventListener('click', () => {
+      demo.querySelectorAll('.vs-btn').forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      const track = b.dataset.track;
+      panels[active].el.classList.remove('active');
+      panels[track].el.classList.add('active');
+      active = track;
+      if (reduced) render(track, TRACKS[track].dur - 0.4); else t0 = performance.now();
+    }));
+
+    new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? start() : stop())), { threshold: 0.25 }).observe(demo);
+
+    if (reduced) { render('off', TRACKS.off.dur - 0.4); render('on', TRACKS.on.dur - 0.4); }
+    else render('off', 0);
+  })();
+</script>
+</body>
+</html>
